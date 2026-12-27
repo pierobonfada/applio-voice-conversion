@@ -1,0 +1,31 @@
+# Applio cloned directory & heavy runtime artifacts (downloaded by install.sh)
+Applio/
+.venv/
+.venv-sep/
+models/
+logs/
+datasets/
+studio_projects/
+input_audio/
+output_audio/
+
+# Python caches
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log
+*.tmp
+*.wav
+*.mp3
+*.flac
+*.pth
+*.index
+*.zip

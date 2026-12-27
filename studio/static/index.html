@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Applio Voice Studio — RVC v2</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-logo" aria-hidden="true">AV</div>
+      <div>
+        <h1>Applio Voice Studio</h1>
+        <p class="brand-sub">Extração Vocal • Limpeza • Normalização • Treino RVC v2 • Conversão</p>
+      </div>
+    </div>
+
+    <nav class="tabs" role="tablist" aria-label="Seções principais">
+      <button class="tab-btn active" role="tab" aria-selected="true" data-tab="train">1. Dataset &amp; Treino</button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-tab="convert">2. Converter Minha Voz</button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-tab="models">3. Modelos &amp; Histórico</button>
+    </nav>
+
+    <div class="gpu-pill" id="gpuPill" title="Status em tempo real da GPU">
+      <span class="dot"></span>
+      <span id="gpuText">Verificando GPU...</span>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <!-- ================================================================ -->
+    <!-- TAB 1: DATASET & TREINO                                          -->
+    <!-- ================================================================ -->
+    <section id="tab-train" class="tab-panel active" role="tabpanel">
+      <div class="grid-2">
+        <!-- Left column: Project + Upload + File lists -->
+        <div class="stack">
+          <article class="card">
+            <div class="card-head">
+              <h2>1. Projeto da Voz Alvo</h2>
+              <span class="badge" id="durationBadge">0s de áudio limpo</span>
+            </div>
+
+            <div class="project-row">
+              <div class="field grow">
+                <label for="projectName">Nome do modelo / voz alvo</label>
+                <input
+                  id="projectName"
+                  type="text"
+                  value="voz_alvo"
+                  placeholder="ex: voz_joao, narrador_studio"
+                  autocomplete="off"
+                />
+              </div>
+              <div class="field">
+                <label for="projectSelect">Projetos existentes</label>
+                <select id="projectSelect">
+                  <option value="">Novo projeto...</option>
+                </select>
+              </div>
+              <button class="btn btn-ghost align-end" id="btnRefreshProject" type="button">Atualizar</button>
+            </div>
+            <p class="hint" id="durationHint">
+              Ideal para máxima semelhança: <strong>5 a 20 minutos</strong> de fala limpa da pessoa alvo (sem música e sem outras vozes).
+            </p>
+          </article>
+
+          <article class="card">
+            <div class="card-head">
+              <h2>2. Enviar Áudios ou Vídeos</h2>
+              <span class="muted">WAV, MP3, M4A, OGG, FLAC, MP4, MKV, WEBM</span>
+            </div>
+
+            <label class="dropzone" id="rawDropzone" for="rawFileInput">
+              <input
+                id="rawFileInput"
+                type="file"
+                multiple
+                accept="audio/*,video/*,.wav,.mp3,.flac,.m4a,.aac,.ogg,.opus,.mp4,.mkv,.webm,.mov"
+              />
+              <div class="dropzone-icon" aria-hidden="true">⬆️</div>
+              <div class="dropzone-title">Arraste arquivos aqui ou clique para selecionar</div>
+              <div class="dropzone-sub">Você pode enviar vários áudios ou vídeos de uma vez; o sistema extrai o áudio automaticamente.</div>
+            </label>
+
+            <div class="upload-progress hidden" id="uploadProgressWrap">
+              <div class="progress-track"><div class="progress-bar" id="uploadProgressBar"></div></div>
+              <span id="uploadProgressText">Enviando... 0%</span>
+            </div>
+
+            <div class="file-section">
+              <div class="section-subhead">
+                <h3>Arquivos Originais (<span id="rawCount">0</span>)</h3>
+                <span class="muted" id="rawDuration">0.0s</span>
+              </div>
+              <div id="rawFilesList" class="file-list empty-state">Nenhum arquivo enviado neste projeto ainda.</div>
+            </div>
+
+            <div class="file-section">
+              <div class="section-subhead">
+                <h3>Dataset Tratado — Pronto p/ Treino (<span id="datasetCount">0</span>)</h3>
+                <span class="muted" id="datasetDuration">0.0s</span>
+              </div>
+              <div id="datasetFilesList" class="file-list empty-state">
+                Clique em "Só Preparar Áudios" ou "Executar Tudo" para gerar os arquivos limpos e normalizados.
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <!-- Right column: Cleaning + Training settings + Actions -->
+        <div class="stack">
+          <article class="card">
+            <div class="card-head">
+              <h2>3. Extração de Voz, Limpeza e Normalização</h2>
+            </div>
+
+            <div class="preset-bar">
+              <span class="preset-label">Presets rápidos:</span>
+              <button class="chip active" type="button" data-preset="music">Com Música / Vídeo</button>
+              <button class="chip" type="button" data-preset="noisy">Fala com Ruído / Eco</button>
+              <button class="chip" type="button" data-preset="studio">Estúdio (Só Normalizar)</button>
+            </div>
+
+            <div class="form-grid">
+              <div class="field">
+                <label for="vocalModel">Extração de Voz (Remover Música/Fundo)</label>
+                <select id="vocalModel">
+                  <option value="mel_roformer" selected>MelBand Roformer Vocals (Máxima fidelidade — GPU)</option>
+                  <option value="bs_roformer">BS-Roformer Viperx 1297 (Música complexa — GPU)</option>
+                  <option value="demucs_ft">Demucs v4 Fine-Tuned (Mais rápido — GPU)</option>
+                  <option value="off">Desligado (áudio já contém apenas voz)</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label for="dereverbModel">Remoção de Eco / Reverb (GPU)</label>
+                <select id="dereverbModel">
+                  <option value="off" selected>Desligado (mais natural se já estiver seco)</option>
+                  <option value="soft">MelBand Roformer De-Reverb Suave (Recomendado p/ eco leve)</option>
+                  <option value="strong">MelBand Roformer De-Reverb Forte (Salas com muito eco)</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label for="denoiseMode">Limpeza de Ruído de Fundo</label>
+                <select id="denoiseMode">
+                  <option value="deepfilter" selected>DeepFilterNet3 (Ótimo para fala/ruído)</option>
+                  <option value="roformer_denoise">MelBand Roformer Denoise (GPU — ultra limpo)</option>
+                  <option value="light">Leve (FFmpeg espectral)</option>
+                  <option value="off">Desligado</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label for="denoiseStrength">
+                  Intensidade da Limpeza: <strong id="denoiseStrengthVal">14 dB</strong>
+                </label>
+                <input id="denoiseStrength" type="range" min="4" max="28" step="1" value="14" />
+              </div>
+
+              <div class="field">
+                <label for="targetLufs">
+                  Normalização de Volume (EBU R128): <strong id="targetLufsVal">-16 LUFS</strong>
+                </label>
+                <input id="targetLufs" type="range" min="-24" max="-12" step="1" value="-16" />
+              </div>
+
+              <div class="field">
+                <label for="highpassHz">
+                  Filtro Passa-Alta (Remove graves/vento): <strong id="highpassHzVal">75 Hz</strong>
+                </label>
+                <input id="highpassHz" type="range" min="0" max="150" step="5" value="75" />
+              </div>
+            </div>
+
+            <label class="checkbox-row">
+              <input id="trimSilence" type="checkbox" checked />
+              <span>Cortar silêncios longos automaticamente (&gt; 0,45s abaixo de -42 dB) para acelerar o treino</span>
+            </label>
+          </article>
+
+          <article class="card">
+            <div class="card-head">
+              <h2>4. Configuração do Treinamento (Applio)</h2>
+            </div>
+
+            <div class="form-grid">
+              <div class="field">
+                <label for="architecture">Arquitetura</label>
+                <select id="architecture">
+                  <option value="RVC" selected>RVC v2 (Padrão recomendado)</option>
+                  <option value="HSVC">HSVC V5 (Nova geração Applio)</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label for="vocoder">Vocoder (RVC v2)</label>
+                <select id="vocoder">
+                  <option value="HiFi-GAN" selected>HiFi-GAN (48 kHz — padrão)</option>
+                  <option value="RefineGAN">RefineGAN (32 kHz — alta definição)</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label for="sampleRate">Taxa de Amostragem</label>
+                <select id="sampleRate">
+                  <option value="48000" selected>48000 Hz (Máxima qualidade)</option>
+                  <option value="40000">40000 Hz (Clássico RVC)</option>
+                  <option value="32000">32000 Hz (Mais leve / RefineGAN)</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label for="f0Method">Extrator de Pitch (F0)</label>
+                <select id="f0Method">
+                  <option value="rmvpe" selected>RMVPE (Melhor precisão)</option>
+                  <option value="fcpe">FCPE (Mais rápido)</option>
+                  <option value="crepe">CREPE</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label for="embedderModel">Embedder Vocal</label>
+                <select id="embedderModel">
+                  <option value="contentvec" selected>ContentVec (Padrão RVC v2)</option>
+                  <option value="spin-v2">Spin v2 (Padrão HSVC)</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label for="totalEpoch">Total de Épocas</label>
+                <input id="totalEpoch" type="number" min="10" max="1500" step="10" value="250" />
+              </div>
+
+              <div class="field">
+                <label for="batchSize">Batch Size (RTX 3060 12 GB)</label>
+                <input id="batchSize" type="number" min="2" max="24" step="1" value="8" />
+              </div>
+
+              <div class="field" id="saveEveryEpochField">
+                <label for="saveEveryEpoch">Salvar Checkpoint a cada (épocas)</label>
+                <input id="saveEveryEpoch" type="number" min="5" max="100" step="5" value="100" disabled />
+              </div>
+            </div>
+
+            <label class="checkbox-row">
+              <input id="saveOnlyFinal" type="checkbox" checked />
+              <span>Salvar apenas o modelo final e apagar temporários de treino automaticamente (economiza ~10+ GB)</span>
+            </label>
+
+            <div class="action-bar">
+              <button class="btn btn-primary" id="btnRunFull" type="button">
+                Executar Tudo (Extrair → Limpar → Normalizar → Treinar)
+              </button>
+              <button class="btn btn-secondary" id="btnRunPrepare" type="button">
+                Só Preparar Áudios
+              </button>
+              <button class="btn btn-secondary" id="btnRunTrain" type="button">
+                Só Treinar
+              </button>
+              <button class="btn btn-danger hidden" id="btnStopJob" type="button">
+                Parar Processo
+              </button>
+            </div>
+          </article>
+        </div>
+      </div>
+
+      <!-- Live Pipeline Monitor -->
+      <article class="card monitor-card" id="monitorCard">
+        <div class="card-head">
+          <div class="monitor-title">
+            <h2>Progresso do Pipeline</h2>
+            <span class="status-badge idle" id="jobStatusBadge">Aguardando</span>
+          </div>
+          <div class="monitor-meta" id="jobMeta">Nenhum processo em execução.</div>
+        </div>
+
+        <div class="progress-track big">
+          <div class="progress-bar" id="jobProgressBar" style="width: 0%"></div>
+        </div>
+
+        <div class="stepper" id="jobStepper"></div>
+
+        <details class="logs-box" open>
+          <summary>
+            <span>Console ao vivo</span>
+            <span class="muted" id="logCount">0 linhas</span>
+          </summary>
+          <pre id="jobLogs" class="terminal">Envie os áudios da pessoa alvo acima e inicie o preparo ou treinamento...</pre>
+        </details>
+      </article>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- TAB 2: CONVERTER MINHA VOZ                                       -->
+    <!-- ================================================================ -->
+    <section id="tab-convert" class="tab-panel" role="tabpanel">
+      <div class="grid-2">
+        <article class="card">
+          <div class="card-head">
+            <h2>1. Escolher Modelo &amp; Enviar Sua Voz</h2>
+            <button class="btn btn-ghost" id="btnRefreshModels" type="button">Atualizar modelos</button>
+          </div>
+
+          <div class="field">
+            <label for="convertModelSelect">Modelo de Voz Alvo (.pth)</label>
+            <select id="convertModelSelect">
+              <option value="">Nenhum modelo treinado encontrado ainda...</option>
+            </select>
+            <p class="hint" id="convertIndexInfo">O arquivo .index FAISS será associado automaticamente quando existir.</p>
+          </div>
+
+          <div class="field">
+            <label>Seu Áudio de Entrada</label>
+            <div class="input-source-row">
+              <label class="btn btn-secondary file-btn" for="convertFileInput">
+                Selecionar Arquivo de Áudio
+                <input id="convertFileInput" type="file" accept="audio/*,video/*,.wav,.mp3,.m4a,.ogg,.flac,.webm" />
+              </label>
+              <button class="btn btn-record" id="btnRecordMic" type="button">● Gravar Microfone</button>
+              <span class="muted" id="recordTimer"></span>
+            </div>
+            <div id="convertInputPreview" class="audio-preview hidden">
+              <div class="preview-label" id="convertInputName"></div>
+              <audio id="convertInputAudio" controls></audio>
+            </div>
+          </div>
+
+          <div class="form-grid">
+            <div class="field span-2">
+              <label for="convPitch">
+                Ajuste de Tom (Pitch): <strong id="convPitchVal">0 semitons</strong>
+              </label>
+              <input id="convPitch" type="range" min="-12" max="12" step="1" value="0" />
+              <div class="preset-bar compact">
+                <button class="chip pitch-chip" type="button" data-pitch="-12">-12 (Mulher→Homem)</button>
+                <button class="chip pitch-chip" type="button" data-pitch="-5">-5 (Mais grave)</button>
+                <button class="chip pitch-chip active" type="button" data-pitch="0">0 (Mesmo tom)</button>
+                <button class="chip pitch-chip" type="button" data-pitch="5">+5 (Mais agudo)</button>
+                <button class="chip pitch-chip" type="button" data-pitch="12">+12 (Homem→Mulher)</button>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="convIndexRate">
+                Força do Timbre (.index): <strong id="convIndexRateVal">0.75</strong>
+              </label>
+              <input id="convIndexRate" type="range" min="0" max="1" step="0.05" value="0.75" />
+            </div>
+
+            <div class="field">
+              <label for="convProtect">
+                Proteção de Consoantes: <strong id="convProtectVal">0.33</strong>
+              </label>
+              <input id="convProtect" type="range" min="0" max="0.5" step="0.01" value="0.33" />
+            </div>
+
+            <div class="field">
+              <label for="convVolumeEnv">
+                Envelope de Volume: <strong id="convVolumeEnvVal">0.25</strong>
+              </label>
+              <input id="convVolumeEnv" type="range" min="0" max="1" step="0.05" value="0.25" />
+            </div>
+
+            <div class="field">
+              <label for="convF0">Extrator de Pitch</label>
+              <select id="convF0">
+                <option value="rmvpe" selected>RMVPE (Melhor qualidade)</option>
+                <option value="fcpe">FCPE (Mais rápido)</option>
+                <option value="auto">Automático</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="convCleanup">Limpar ruído do seu áudio antes</label>
+              <select id="convCleanup">
+                <option value="off" selected>Desligado</option>
+                <option value="light">Leve (FFmpeg)</option>
+                <option value="speech">Forte (DeepFilterNet3)</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="convFormat">Formato de Saída</label>
+              <select id="convFormat">
+                <option value="MP3" selected>MP3 (320 kbps — Padrão)</option>
+                <option value="WAV">WAV (Sem perda)</option>
+                <option value="FLAC">FLAC</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="action-bar">
+            <button class="btn btn-primary" id="btnConvertNow" type="button">Converter Minha Voz</button>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-head">
+            <h2>2. Resultado da Conversão</h2>
+          </div>
+
+          <div id="convertResultEmpty" class="empty-state tall">
+            Selecione um modelo treinado, envie ou grave seu áudio e clique em <strong>Converter Minha Voz</strong>.
+          </div>
+
+          <div id="convertResultBox" class="result-box hidden">
+            <div class="result-meta" id="convertResultMeta"></div>
+            <audio id="convertOutputAudio" controls></audio>
+            <div class="action-bar">
+              <a id="convertDownloadBtn" class="btn btn-primary" download>Baixar Áudio Convertido</a>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- TAB 3: MODELOS & HISTÓRICO                                       -->
+    <!-- ================================================================ -->
+    <section id="tab-models" class="tab-panel" role="tabpanel">
+      <div class="grid-2">
+        <article class="card">
+          <div class="card-head">
+            <h2>Modelos Treinados (.pth &amp; .index)</h2>
+            <button class="btn btn-ghost" id="btnReloadModelsTab" type="button">Atualizar</button>
+          </div>
+
+          <div class="import-box">
+            <div class="import-box-head">
+              <strong>Importar Modelo</strong>
+              <span class="muted">Aceita pacote <code>.zip</code> exportado ou arquivos <code>.pth</code> + <code>.index</code></span>
+            </div>
+            <div class="import-row">
+              <input
+                id="importModelName"
+                type="text"
+                placeholder="Nome do modelo (opcional — detecta do arquivo)"
+                autocomplete="off"
+              />
+              <label class="btn btn-secondary file-btn" for="importModelFiles">
+                Selecionar .zip / .pth / .index
+                <input id="importModelFiles" type="file" multiple accept=".zip,.pth,.index,.json" />
+              </label>
+              <button class="btn btn-primary" id="btnImportModel" type="button" disabled>Importar</button>
+            </div>
+            <div id="importSelectedInfo" class="muted hidden"></div>
+            <div class="upload-progress hidden" id="importProgressWrap">
+              <div class="progress-track"><div class="progress-bar" id="importProgressBar"></div></div>
+              <span id="importProgressText">Importando... 0%</span>
+            </div>
+          </div>
+
+          <div id="modelsList" class="file-list empty-state">Nenhum modelo treinado ainda.</div>
+        </article>
+
+        <article class="card">
+          <div class="card-head">
+            <h2>Áudios Convertidos</h2>
+          </div>
+          <div id="outputsList" class="file-list empty-state">Nenhuma conversão realizada ainda.</div>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
